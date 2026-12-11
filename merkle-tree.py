@@ -20,38 +20,52 @@ K = [
 
 
 def r(x, n):
+    # Cycle right shift of 32-bit number x by n bits where "& 0xffffffff" makes sure
+    # that the result is treated as a 32-bit unsigned int
     return ((x >> n) | (x << (32 - n))) & 0xffffffff
 
 
 def sha256(text):
+    # Convert string into UTF-8 bytes and save original length in bits (1 byte = 8 bits)
     data = bytearray(text.encode())
     length = len(data) * 8
 
+    # Pad message to fit 64-byte (512-bit) SHA-256 blocks
+    # 128 (0x80) marks the end of the original message before padding zeros
     data.append(128)
+
+    # Pad with zeros until length % 64 == 56 so the last 8 bytes store the bit length
     while len(data) % 64 != 56:
         data.append(0)
 
+    # Append 64-bit message length in big-endian format
     data += length.to_bytes(8, 'big')
 
+    # Starting hash values: 8 words of 32 bits = 256 bits
     h = [
         0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
         0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
     ]
 
+    # Process data in 64-byte (512-bit) blocks, gradually updating h
     for pos in range(0, len(data), 64):
         block = data[pos:pos + 64]
 
+        # First 16 words of the schedule: split 64-byte block into 16 32-bit ints
         w = []
         for i in range(0, 64, 4):
             w.append(int.from_bytes(block[i:i + 4], 'big'))
 
+        # Extend schedule to 64 words by mixing earlier words with shifts and XORs
         for i in range(16, 64):
             s0 = r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >> 3)
             s1 = r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >> 10)
             w.append((w[i - 16] + s0 + w[i - 7] + s1) & 0xffffffff)
 
+        # Working variables for 64 rounds (hh avoids overwriting h)
         a, b, c, d, e, f, g, hh = h
 
+        # 64 compression rounds
         for i in range(64):
             s1 = r(e, 6) ^ r(e, 11) ^ r(e, 25)
             ch = (e & f) ^ (~e & g)
@@ -66,8 +80,10 @@ def sha256(text):
                 (d + t1) & 0xffffffff, e, f, g
             )
 
+        # Add compressed block back to current hash state
         h = [(h[i] + [a, b, c, d, e, f, g, hh][i]) & 0xffffffff for i in range(8)]
 
+    # Combine 8 32-bit words into a 64-char lowercase hex string
     result = ''
     for x in h:
         result += format(x, '08x')
@@ -76,17 +92,22 @@ def sha256(text):
 
 
 def build_merkle_tree(records):
+    # If there are no records, return empty list
     if not records:
         return []
 
+    # Leaves are hashes of each record inside the block
     level = [sha256(rec) for rec in records]
     levels = [level]
 
+    # Repeat pairing and hashing until only one root hash remains
     while len(level) > 1:
+        # If level has an odd number of hashes, duplicate the last one
         if len(level) % 2 == 1:
             level = level + [level[-1]]
 
         next_level = []
+        # Join hashes in pairs left + right as lowercase hex text and hash each pair
         for i in range(0, len(level), 2):
             pair_hash = sha256(level[i] + level[i + 1])
             next_level.append(pair_hash)
@@ -98,6 +119,7 @@ def build_merkle_tree(records):
 
 
 def get_merkle_root(records):
+    # Top of the tree is a single hash saved in the block header
     levels = build_merkle_tree(records)
     if not levels:
         return ""
@@ -105,6 +127,7 @@ def get_merkle_root(records):
 
 
 def get_merkle_proof(records, index):
+    # Build all tree levels from leaves up to the root
     levels = build_merkle_tree(records)
     if not levels:
         return []
@@ -112,10 +135,13 @@ def get_merkle_proof(records, index):
     proof = []
     idx = index
 
+    # Move from bottom level up to the level right before the root
     for level in levels[:-1]:
+        # Keep level length even by duplicating the last hash if it's odd
         if len(level) % 2 == 1:
             level = level + [level[-1]]
 
+        # If idx is even, sibling is on the right (idx + 1); if odd, on the left (idx - 1)
         if idx % 2 == 0:
             sibling_hash = level[idx + 1]
             position = "right"
@@ -124,20 +150,24 @@ def get_merkle_proof(records, index):
             position = "left"
 
         proof.append((sibling_hash, position))
+        # Move index to parent node on the next level
         idx //= 2
 
     return proof
 
 
 def verify_merkle_proof(record, proof, expected_root):
+    # Start from hash of the record without reading other records
     current_hash = sha256(record)
 
+    # Combine current hash with each sibling hash in proof in the right order
     for sibling_hash, position in proof:
         if position == "right":
             current_hash = sha256(current_hash + sibling_hash)
         else:
             current_hash = sha256(sibling_hash + current_hash)
 
+    # Valid if computed root matches the Merkle root stored in the block header
     return current_hash == expected_root
 
 
