@@ -99,6 +99,40 @@ def get_merkle_root(records):
     return levels[-1][0]
 
 
+def get_merkle_proof(records, index):
+    levels = build_merkle_tree(records)
+    proof = []
+    idx = index
+
+    for level in levels[:-1]:
+        if len(level) % 2 == 1:
+            level = level + [level[-1]]
+
+        if idx % 2 == 0:
+            sibling_hash = level[idx + 1]
+            position = "right"
+        else:
+            sibling_hash = level[idx - 1]
+            position = "left"
+
+        proof.append((sibling_hash, position))
+        idx //= 2
+
+    return proof
+
+
+def verify_merkle_proof(record, proof, expected_root):
+    current_hash = sha256(record)
+
+    for sibling_hash, position in proof:
+        if position == "right":
+            current_hash = sha256(current_hash + sibling_hash)
+        else:
+            current_hash = sha256(sibling_hash + current_hash)
+
+    return current_hash == expected_root
+
+
 root_ab = get_merkle_root(["a", "b"])
 root_abc = get_merkle_root(["a", "b", "c"])
 root_single = get_merkle_root(["a"])
@@ -108,3 +142,10 @@ print("Match [a, b]:", root_ab == "62af5c3cb8da3e4f25061e829ebeea5c7513c54949115
 print("Root [a, b, c]:", root_abc)
 print("Match [a, b, c]:", root_abc == "0bdf27bf7ec894ca7cadfe491ec1a3ece840f117989e8c5e9bd7086467bf6c38")
 print("Match single [a]:", root_single == sha256("a"))
+
+records = ["a", "b", "c", "d"]
+merkle_root = get_merkle_root(records)
+proof_c = get_merkle_proof(records, 2)
+print("Merkle proof for c:", proof_c)
+print("Valid proof for c:", verify_merkle_proof("c", proof_c, merkle_root))
+print("Invalid proof for x:", verify_merkle_proof("x", proof_c, merkle_root))
