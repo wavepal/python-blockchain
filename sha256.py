@@ -49,7 +49,30 @@ def sha256(text):
             s1 = r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >> 10)
             w.append((w[i - 16] + s0 + w[i - 7] + s1) & 0xffffffff)
 
-    return len(w)
+        a, b, c, d, e, f, g, hh = h
+
+        for i in range(64):
+            s1 = r(e, 6) ^ r(e, 11) ^ r(e, 25)
+            ch = (e & f) ^ (~e & g)
+            t1 = (hh + s1 + ch + K[i] + w[i]) & 0xffffffff
+
+            s0 = r(a, 2) ^ r(a, 13) ^ r(a, 22)
+            maj = (a & b) ^ (a & c) ^ (b & c)
+            t2 = (s0 + maj) & 0xffffffff
+
+            a, b, c, d, e, f, g, hh = (
+                (t1 + t2) & 0xffffffff, a, b, c,
+                (d + t1) & 0xffffffff, e, f, g
+            )
+
+        h = [(h[i] + [a, b, c, d, e, f, g, hh][i]) & 0xffffffff for i in range(8)]
+
+    result = ''
+    for x in h:
+        result += format(x, '08x')
+
+    return result
 
 
+print(sha256(""))
 print(sha256("abc"))
