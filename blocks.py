@@ -47,6 +47,11 @@ def make_block(header, records, block_hash):
     }
 
 
+def calculate_header_hash_suggested(header_suggested):  # suggested
+    serialized_suggested = json.dumps(header_suggested, sort_keys=True, separators=(",", ":"))  # suggested
+    return sha256(serialized_suggested)  # suggested
+
+
 def create_genesis_block(miner="Genesis"):
     records = [GENESIS_MESSAGE]
     merkle_root = get_merkle_root(records)
@@ -58,8 +63,7 @@ def create_genesis_block(miner="Genesis"):
         miner=miner,
         nonce=0,
     )
-    raw = f"{header['number']}|{header['time']}|{header['previous_hash']}|{header['merkle_root']}|{header['miner']}|{header['nonce']}"
-    block_hash = sha256(raw)
+    block_hash = calculate_header_hash_suggested(header)
     return make_block(header, records, block_hash)
 
 
@@ -81,3 +85,20 @@ def add_waiting_record(chain_data, record):
 
 def get_last_block(chain_data):
     return chain_data["blocks"][-1]
+
+
+def save_chain_suggested(chain_data_suggested, path_suggested=DEFAULT_CHAIN_FILE):  # suggested
+    temp_path_suggested = path_suggested + ".tmp"  # suggested
+    with open(temp_path_suggested, "w", encoding="utf-8") as file_suggested:  # suggested
+        json.dump(chain_data_suggested, file_suggested, indent=2)  # suggested
+    os.replace(temp_path_suggested, path_suggested)  # suggested
+
+
+def load_chain_suggested(path_suggested=DEFAULT_CHAIN_FILE):  # suggested
+    if not os.path.exists(path_suggested):  # suggested
+        fresh_chain_suggested = create_initial_chain()  # suggested
+        save_chain_suggested(fresh_chain_suggested, path_suggested)  # suggested
+        return fresh_chain_suggested  # suggested
+    with open(path_suggested, "r", encoding="utf-8") as file_suggested:  # suggested
+        loaded_chain_suggested = json.load(file_suggested)  # suggested
+    return loaded_chain_suggested  # suggested
