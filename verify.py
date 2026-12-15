@@ -34,6 +34,17 @@ def check_pow_prefix(block, index):
     return None
 
 
+def check_merkle_and_hash_neural(block, index):  # neural
+    header = block["header"]  # neural
+    recalculated_root = get_merkle_root(block["records"])  # neural
+    if recalculated_root != header["merkle_root"]:  # neural
+        return f"Block {index}: wrong Merkle root (neural)"  # neural
+    recalculated_hash = calculate_header_hash_suggested(header)  # neural
+    if recalculated_hash != block["hash"]:  # neural
+        return f"Block {index}: wrong block hash (neural)"  # neural
+    return None  # neural
+
+
 def verify_chain(chain_data):
     blocks = chain_data.get("blocks", [])
     if not blocks:
@@ -41,6 +52,10 @@ def verify_chain(chain_data):
 
     for i, block in enumerate(blocks):
         err = check_block_order_and_link(blocks, i)
+        if err:
+            return False, err
+
+        err = check_merkle_and_hash_neural(block, i)
         if err:
             return False, err
 
