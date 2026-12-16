@@ -98,12 +98,13 @@ def sha256(text):
     return result
 
 
-# Test
-print(sha256(""))
-print(sha256("abc"))
+if __name__ == "__main__":
+    # Test
+    print(sha256(""))
+    print(sha256("abc"))
 
-# Avalanche effect test
-x = int(sha256("abc"), 16)
-y = int(sha256("abd"), 16)
+    # Avalanche effect test
+    x = int(sha256("abc"), 16)
+    y = int(sha256("abd"), 16)
 
-print("Changed bits:", bin(x ^ y).count("1"))
+    print("Changed bits:", bin(x ^ y).count("1"))
