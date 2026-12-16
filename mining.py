@@ -1,3 +1,4 @@
+# Contains machine-generated lines (marked with # generated; see README.md).
 from blocks import (
     DEFAULT_CHAIN_FILE,
     calculate_header_hash_suggested,

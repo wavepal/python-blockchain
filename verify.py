@@ -1,3 +1,4 @@
+# Contains machine-generated lines (marked with # neural; see README.md).
 from blocks import (
     DEFAULT_CHAIN_FILE,
     GENESIS_PREV_HASH,

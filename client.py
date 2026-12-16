@@ -1,3 +1,4 @@
+# Contains machine-generated lines (marked with # auto; see README.md).
 import sys
 
 from blocks import (

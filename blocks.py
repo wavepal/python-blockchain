@@ -1,3 +1,4 @@
+# Contains machine-generated lines (marked with # suggested; see README.md).
 import importlib.util
 import json
 import os
@@ -6,7 +7,7 @@ from datetime import datetime, timezone
 from sha256 import sha256
 
 DEFAULT_CHAIN_FILE = "chain.json"
-GENESIS_MESSAGE = "Blockchain Genesis Block"
+GENESIS_MESSAGE = "assisted by Gemini"
 GENESIS_PREV_HASH = "0" * 64
 
 
