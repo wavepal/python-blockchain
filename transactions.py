@@ -105,9 +105,10 @@ def create_faucet_tx(address, amount=FAUCET_AMOUNT):
     return _finalize_system_tx("faucet", outputs, "initial faucet")
 
 
-def create_reward_tx(validator_address, amount=BLOCK_REWARD_AMOUNT):
+def create_reward_tx(validator_address, amount=BLOCK_REWARD_AMOUNT, block_number=None):
     outputs = [{"address": validator_address, "amount": amount, "locked": False}]
-    return _finalize_system_tx("reward", outputs, "block validator reward")
+    note = f"block {block_number} validator reward" if block_number is not None else "block validator reward"
+    return _finalize_system_tx("reward", outputs, note)
 
 
 def _sign_user_tx(tx_type, selected_inputs, outputs, note, sender_account):

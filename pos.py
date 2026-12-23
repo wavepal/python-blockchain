@@ -123,7 +123,7 @@ def create_pos_block(chain_data, wallet_data):
 
     # Re-validate waiting transactions sequentially against current UTXO state
     working_utxo = dict(utxo_before)
-    reward_tx = create_reward_tx(chosen_address, amount=BLOCK_REWARD_AMOUNT)
+    reward_tx = create_reward_tx(chosen_address, amount=BLOCK_REWARD_AMOUNT, block_number=next_number)
     apply_tx_to_utxo(working_utxo, reward_tx)
     included_txs = [reward_tx]
 
