@@ -1,3 +1,6 @@
+# Contains machine-generated lines (marked with # llm; written by Gemini; see README.md).
+import copy
+
 from blocks import GENESIS_PREV_HASH, get_merkle_root
 from pos import calculate_pos_header_hash, choose_validator
 from signature import verify
@@ -117,6 +120,23 @@ def check_total_supply(utxo_set, created_accounts_count, blocks_after_genesis):
     return None
 
 
+def check_header_merkle_and_sigs_llm(block, index):  # llm
+    header = block["header"]  # llm
+    tx_ids = [tx["id"] for tx in block.get("transactions", [])]  # llm
+    if get_merkle_root(tx_ids) != header.get("merkle_root"):  # llm
+        return f"Block {index}: wrong Merkle root (llm)"  # llm
+    if calculate_pos_header_hash(header) != block.get("hash"):  # llm
+        return f"Block {index}: wrong block hash (llm)"  # llm
+    if index > 0:  # llm
+        try:  # llm
+            val_pub = address_to_public_key(header["validator"])  # llm
+        except ValueError:  # llm
+            return f"Block {index}: invalid validator address (llm)"  # llm
+        if not verify(block["hash"], header.get("signature"), val_pub):  # llm
+            return f"Block {index}: wrong signature (llm)"  # llm
+    return None  # llm
+
+
 def verify_pos_chain(chain_data):
     blocks = chain_data.get("blocks", [])
     if not blocks:
@@ -128,6 +148,10 @@ def verify_pos_chain(chain_data):
 
     for i, block in enumerate(blocks):
         err = check_block_order_and_prev_hash(blocks, i)
+        if err:
+            return False, err
+
+        err = check_header_merkle_and_sigs_llm(block, i)
         if err:
             return False, err
 
@@ -150,3 +174,35 @@ def verify_pos_chain(chain_data):
         return False, err
 
     return True, "Blockchain is valid"
+
+
+def run_four_attacks_demo_llm(chain_data, print_output=True):  # llm
+    results = []  # llm
+    blocks = chain_data.get("blocks", [])  # llm
+    if len(blocks) < 2:  # llm
+        return results  # llm
+    target_blk = next((i for i in range(1, len(blocks)) if any(t["type"] in ("transfer", "stake") for t in blocks[i]["transactions"])), len(blocks) - 1)  # llm
+    attack1 = copy.deepcopy(chain_data)  # llm
+    attack1["blocks"][target_blk]["transactions"][-1]["outputs"][0]["amount"] += 999  # llm
+    results.append(("1. Changed amount", verify_pos_chain(attack1)))  # llm
+    attack2 = copy.deepcopy(chain_data)  # llm
+    user_tx = next((t for t in attack2["blocks"][target_blk]["transactions"] if t["inputs"]), None)  # llm
+    if user_tx is not None:  # llm
+        attack2["blocks"][target_blk]["transactions"].append(copy.deepcopy(user_tx))  # llm
+        tx_ids2 = [t["id"] for t in attack2["blocks"][target_blk]["transactions"]]  # llm
+        attack2["blocks"][target_blk]["header"]["merkle_root"] = get_merkle_root(tx_ids2)  # llm
+    else:  # llm
+        attack2["blocks"][target_blk]["transactions"].append(copy.deepcopy(attack2["blocks"][target_blk]["transactions"][0]))  # llm
+    results.append(("2. Double spend", verify_pos_chain(attack2)))  # llm
+    attack3 = copy.deepcopy(chain_data)  # llm
+    attack3["blocks"][target_blk]["header"]["signature"] = "deadbeef"  # llm
+    results.append(("3. Forged signature", verify_pos_chain(attack3)))  # llm
+    attack4 = copy.deepcopy(chain_data)  # llm
+    other_addrs = [a for a in chain_data.get("known_accounts", {}) if a != attack4["blocks"][target_blk]["header"]["validator"]]  # llm
+    attack4["blocks"][target_blk]["header"]["validator"] = other_addrs[0] if other_addrs else "10001:deadbeef"  # llm
+    attack4["blocks"][target_blk]["hash"] = calculate_pos_header_hash(attack4["blocks"][target_blk]["header"])  # llm
+    results.append(("4. Wrong validator", verify_pos_chain(attack4)))  # llm
+    if print_output:  # llm
+        for label, (ok, msg) in results:  # llm
+            print(f"  {label}: valid={ok} -> {msg}")  # llm
+    return results  # llm
