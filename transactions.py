@@ -174,3 +174,101 @@ def create_unstake_tx(sender_account, amount, utxo_set, note="unstake", waiting_
     if remaining_locked > 0:
         outputs.append({"address": sender_account["address"], "amount": remaining_locked, "locked": True})
     return _sign_user_tx("unstake", selected, outputs, note, sender_account)
+
+
+def validate_transaction(tx, utxo_set, waiting_txs=None, allow_system=False, sender_address=None):
+    tx_type = tx.get("type")
+    if tx_type not in VALID_TX_TYPES:
+        return False, f"Unknown transaction type: {tx_type}"
+
+    if tx.get("id") != gen_compute_tx_id(tx):
+        return False, "Transaction ID does not match payload hash"
+
+    outputs = tx.get("outputs", [])
+    if not outputs:
+        return False, "Transaction must have at least one output"
+
+    # Rule 5: amount must be a positive whole number
+    for out in outputs:
+        amt = out.get("amount")
+        if not isinstance(amt, int) or isinstance(amt, bool) or amt <= 0:
+            return False, "Output amount must be a positive whole number"
+
+    if tx_type in SYSTEM_TX_TYPES:
+        if not allow_system:
+            return False, f"System transaction '{tx_type}' cannot be submitted directly"
+        if tx.get("inputs"):
+            return False, f"System transaction '{tx_type}' must not have inputs"
+        return True, "OK"
+
+    inputs = tx.get("inputs", [])
+    if not inputs:
+        return False, "User transaction must have at least one input"
+
+    pool_spent = set()
+    for wtx in (waiting_txs or []):
+        if wtx.get("id") == tx.get("id"):
+            continue
+        for winp in wtx.get("inputs", []):
+            pool_spent.add((winp["tx_id"], winp["output_index"]))
+
+    payload = gen_serialize_tx_payload(tx)
+    seen_in_tx = set()
+    first_owner = sender_address
+    input_sum = 0
+    locked_spent = 0
+
+    for inp in inputs:
+        key = (inp.get("tx_id"), inp.get("output_index"))
+
+        # Rule 2: double spend inside one tx or across waiting txs
+        if key in seen_in_tx:
+            return False, "Double spend: same output used twice in one transaction"
+        if key in pool_spent:
+            return False, "Double spend: output is already used in a waiting transaction"
+
+        # Rule 1: input must exist and be unspent
+        if key not in utxo_set:
+            return False, "Input does not exist or is already spent"
+
+        utxo = utxo_set[key]
+
+        # Rule 3: input must belong to the sender
+        if first_owner is None:
+            first_owner = utxo["address"]
+        elif utxo["address"] != first_owner:
+            return False, "Input does not belong to the sender"
+
+        # Rule 4: signature must be valid for the input owner
+        try:
+            pub_key = address_to_public_key(utxo["address"])
+        except ValueError:
+            return False, "Invalid owner public key address"
+        if not verify(payload, inp.get("signature"), pub_key):
+            return False, "Wrong signature"
+
+        # Rule 7: transfer or stake cannot spend a locked output
+        is_locked = bool(utxo.get("locked", False))
+        if tx_type in ("transfer", "stake") and is_locked:
+            return False, f"Cannot spend locked output in a {tx_type} transaction"
+        if tx_type == "unstake" and not is_locked:
+            return False, "Unstake transaction must spend a locked output"
+
+        seen_in_tx.add(key)
+        input_sum += utxo["amount"]
+        if is_locked:
+            locked_spent += utxo["amount"]
+
+    # Rule 6: sum of inputs must equal sum of outputs
+    output_sum = sum(out["amount"] for out in outputs)
+    if input_sum != output_sum:
+        return False, f"Sum of inputs ({input_sum}) does not equal sum of outputs ({output_sum})"
+
+    # Rule 8: unstake must not leave 0 locked coins in the whole system
+    if tx_type == "unstake":
+        relocked = sum(out["amount"] for out in outputs if out.get("locked", False))
+        remaining_system_locked = get_total_locked_coins(utxo_set) - locked_spent + relocked
+        if remaining_system_locked <= 0:
+            return False, "Unstake would leave no locked coins in the whole system"
+
+    return True, "OK"
