@@ -1,8 +1,12 @@
 import random
 
 SMALL_PRIMES = [
-    3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47,
-    53, 59, 61, 67, 71, 73, 79, 83, 89, 97,
+    3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73,
+    79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157,
+    163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223, 227, 229, 233, 239,
+    241, 251, 257, 263, 269, 271, 277, 281, 283, 293, 307, 311, 313, 317, 331,
+    337, 347, 349, 353, 359, 367, 373, 379, 383, 389, 397, 401, 409, 419, 421,
+    431, 433, 439, 443, 449, 457, 461, 463, 467, 479, 487, 491, 499,
 ]
 
 
@@ -44,7 +48,7 @@ def mod_inverse(a, m):
     return x % m
 
 
-def is_probable_prime(n, k=20):
+def is_probable_prime(n, k=10):
     if n < 2:
         return False
     if n in (2, 3):
@@ -113,6 +117,40 @@ def generate_keys(bits=512):
             return (e, n), (d, n)
 
 
+def encrypt(message, public_key):
+    e, n = public_key
+    data = message.encode("utf-8") if isinstance(message, str) else bytes(message)
+    # Leave 1 byte for a non-zero 0x01 prefix so leading zero bytes are preserved
+    max_chunk = (n.bit_length() - 1) // 8 - 1
+    if max_chunk < 1:
+        raise ValueError("Modulus n is too small for byte-chunk encryption")
+
+    if not data:
+        m = int.from_bytes(b"\x01", "big")
+        return [mod_pow(m, e, n)]
+
+    chunks = []
+    for pos in range(0, len(data), max_chunk):
+        piece = b"\x01" + data[pos:pos + max_chunk]
+        m = int.from_bytes(piece, "big")
+        chunks.append(mod_pow(m, e, n))
+    return chunks
+
+
+def decrypt(ciphertext, private_key):
+    d, n = private_key
+    output = bytearray()
+    for c in ciphertext:
+        m = mod_pow(c, d, n)
+        byte_len = max(1, (m.bit_length() + 7) // 8)
+        raw = m.to_bytes(byte_len, "big")
+        if raw.startswith(b"\x01"):
+            output.extend(raw[1:])
+        else:
+            output.extend(raw)
+    return output.decode("utf-8", errors="replace")
+
+
 if __name__ == "__main__":
     # Textbook small example: p=61, q=53, n=3233, e=17, d=2753
     p, q = 61, 53
@@ -124,5 +162,15 @@ if __name__ == "__main__":
     dec = mod_pow(enc, d, n)
     print(f"Small RSA: n={n}, e={e}, d={d}, enc(65)={enc}, dec({enc})={dec}")
 
-    pub, priv = generate_keys(512)
-    print(f"Generated 512-bit key: n_bits={pub[1].bit_length()}, e={pub[0]}")
+    pub1, priv1 = generate_keys(512)
+    pub2, priv2 = generate_keys(512)
+    print(f"Generated 512-bit key: n_bits={pub1[1].bit_length()}, e={pub1[0]}")
+
+    short_msg = "Hello Blockchain!"
+    ct_short = encrypt(short_msg, pub1)
+    print("Short match:", decrypt(ct_short, priv1) == short_msg)
+    print("Wrong key match:", decrypt(ct_short, priv2) == short_msg)
+
+    long_msg = "Assignment 2 RSA multi-chunk encryption test! " * 6
+    ct_long = encrypt(long_msg, pub1)
+    print(f"Long chunks={len(ct_long)}, match={decrypt(ct_long, priv1) == long_msg}")
