@@ -1,3 +1,4 @@
+# Contains machine-generated lines (marked with # bot; written by Gemini; see README.md).
 import json
 import os
 
@@ -9,17 +10,21 @@ from transactions import (
     GENESIS_STAKE_AMOUNT,
     apply_tx_to_utxo,
     build_utxo_set,
+    create_faucet_tx,
     create_genesis_tx,
     create_reward_tx,
+    create_stake_tx,
     current_timestamp,
     validate_transaction,
 )
 from wallet import (
     create_account,
+    create_empty_wallet,
     format_short_address_artificial,
     get_account_by_address,
     get_account_by_name,
     get_private_key,
+    save_wallet_artificial,
 )
 
 DEFAULT_POS_CHAIN_FILE = "chain_pos.json"
@@ -148,3 +153,48 @@ def create_pos_block(chain_data, wallet_data):
     chain_data["blocks"].append(new_block)
     chain_data["waiting_transactions"] = []
     return new_block, f"Block #{next_number} created by {chosen_name} (reward +{BLOCK_REWARD_AMOUNT} coins)."
+
+
+def save_pos_chain_bot(chain_data_bot, path_bot=DEFAULT_POS_CHAIN_FILE):  # bot
+    temp_path_bot = path_bot + ".tmp"  # bot
+    with open(temp_path_bot, "w", encoding="utf-8") as file_bot:  # bot
+        json.dump(chain_data_bot, file_bot, indent=2)  # bot
+    os.replace(temp_path_bot, path_bot)  # bot
+
+
+def load_pos_chain_bot(wallet_data_bot, wallet_path_bot, path_bot=DEFAULT_POS_CHAIN_FILE, validator_name_bot=DEFAULT_VALIDATOR_NAME):  # bot
+    if not os.path.exists(path_bot):  # bot
+        fresh_bot = create_initial_pos_chain(wallet_data_bot, starting_validator_name=validator_name_bot)  # bot
+        save_wallet_artificial(wallet_data_bot, wallet_path_bot)  # bot
+        save_pos_chain_bot(fresh_bot, path_bot)  # bot
+        return fresh_bot  # bot
+    with open(path_bot, "r", encoding="utf-8") as file_bot:  # bot
+        return json.load(file_bot)  # bot
+
+
+def run_stake_experiment_bot(num_blocks_bot=120, key_bits_bot=512, print_output_bot=True):  # bot
+    wallet_bot = create_empty_wallet()  # bot
+    chain_bot = create_initial_pos_chain(wallet_bot, starting_validator_name=DEFAULT_VALIDATOR_NAME, key_bits=key_bits_bot)  # bot
+    alice_bot = create_account(wallet_bot, "Alice_bot", bits=key_bits_bot)  # bot
+    bob_bot = create_account(wallet_bot, "Bob_bot", bits=key_bits_bot)  # bot
+    chain_bot["known_accounts"][alice_bot["address"]] = alice_bot["name"]  # bot
+    chain_bot["known_accounts"][bob_bot["address"]] = bob_bot["name"]  # bot
+    chain_bot["waiting_transactions"].append(create_faucet_tx(alice_bot["address"]))  # bot
+    chain_bot["waiting_transactions"].append(create_faucet_tx(bob_bot["address"]))  # bot
+    create_pos_block(chain_bot, wallet_bot)  # bot
+    utxo_bot = build_utxo_set(chain_bot["blocks"])  # bot
+    chain_bot["waiting_transactions"].append(create_stake_tx(alice_bot, 30, utxo_bot))  # bot
+    chain_bot["waiting_transactions"].append(create_stake_tx(bob_bot, 20, utxo_bot))  # bot
+    create_pos_block(chain_bot, wallet_bot)  # bot
+    counts_bot = {DEFAULT_VALIDATOR_NAME: 0, "Alice_bot": 0, "Bob_bot": 0}  # bot
+    for _ in range(num_blocks_bot):  # bot
+        blk_bot, _ = create_pos_block(chain_bot, wallet_bot)  # bot
+        name_bot = chain_bot["known_accounts"][blk_bot["header"]["validator"]]  # bot
+        counts_bot[name_bot] = counts_bot.get(name_bot, 0) + 1  # bot
+    expected_bot = {DEFAULT_VALIDATOR_NAME: 50.0, "Alice_bot": 30.0, "Bob_bot": 20.0}  # bot
+    if print_output_bot:  # bot
+        print(f"PoS Experiment ({num_blocks_bot} blocks, stakes 50 / 30 / 20):")  # bot
+        for vname_bot, stake_pct_bot in expected_bot.items():  # bot
+            actual_pct_bot = counts_bot[vname_bot] * 100.0 / num_blocks_bot  # bot
+            print(f"  {vname_bot:<12} stake={stake_pct_bot:4.1f}% | blocks={counts_bot[vname_bot]:3d}/{num_blocks_bot} ({actual_pct_bot:5.1f}%)")  # bot
+    return counts_bot  # bot
