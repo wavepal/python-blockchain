@@ -1,3 +1,4 @@
+# Contains machine-generated lines (marked with # artificial; written by Gemini; see README.md).
 import json
 import os
 
@@ -76,3 +77,27 @@ def calculate_balance(address, utxo_set):
             else:
                 available += output["amount"]
     return available, locked
+
+
+def save_wallet_artificial(wallet_data_artificial, path_artificial=DEFAULT_WALLET_FILE):  # artificial
+    temp_path_artificial = path_artificial + ".tmp"  # artificial
+    with open(temp_path_artificial, "w", encoding="utf-8") as file_artificial:  # artificial
+        json.dump(wallet_data_artificial, file_artificial, indent=2)  # artificial
+    os.replace(temp_path_artificial, path_artificial)  # artificial
+
+
+def load_wallet_artificial(path_artificial=DEFAULT_WALLET_FILE):  # artificial
+    if not os.path.exists(path_artificial):  # artificial
+        fresh_wallet_artificial = create_empty_wallet()  # artificial
+        save_wallet_artificial(fresh_wallet_artificial, path_artificial)  # artificial
+        return fresh_wallet_artificial  # artificial
+    with open(path_artificial, "r", encoding="utf-8") as file_artificial:  # artificial
+        return json.load(file_artificial)  # artificial
+
+
+def format_short_address_artificial(address_artificial):  # artificial
+    parts_artificial = address_artificial.split(":")  # artificial
+    body_artificial = parts_artificial[-1]  # artificial
+    if len(body_artificial) <= 10:  # artificial
+        return body_artificial  # artificial
+    return f"{body_artificial[:4]}...{body_artificial[-4:]}"  # artificial
