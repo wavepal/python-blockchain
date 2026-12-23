@@ -1,57 +1,64 @@
-# Python Blockchain (Assignment 1)
+# Python Blockchain (Assignment 1 & Assignment 2)
 
-A simplified Bitcoin-style console blockchain in Python featuring a from-scratch **SHA-256** hash function, **Merkle tree** with inclusion proofs, **Proof of Work** mining (`00`), chain verification, and a multi-client shared-file console interface.
+A simplified console blockchain in Python.
+- **Branch `assignment-1`:** From-scratch SHA-256, Merkle tree & proofs, Proof of Work (`00`) mining, verification, and multi-client console interface.
+- **Branch `assignment-2`:** Extends Assignment 1 (importing `sha256.py` and `merkle-tree.py` directly without rewriting them) with from-scratch **RSA (>=512-bit)** asymmetric encryption, **digital signatures**, **accounts & wallets**, **UTXO transactions**, **Proof of Stake**, **full UTXO replay verification**, and an **explorer console client**.
 
 > **Warning (Learning project only):**
-> This code is simplified and has not been audited. Never use it for real data or real money.
+> Your keys are small (512-bit RSA) and this code has not been audited. Never use it for real data or real money.
 
-### Files containing machine-generated lines
-Each of the following files has a notice in its first line and inline comments marking the AI-generated lines:
-- `blocks.py` (`# suggested`, `_suggested` — header hashing & JSON persistence helpers)
-- `mining.py` (`# generated`, `gen_` — reward record & report formatting helpers)
-- `verify.py` (`# neural`, `check_..._neural` — Merkle root & block hash verification check)
-- `client.py` (`# auto`, `auto_` — automatic console menu & display helpers)
-- `test_blockchain.py` (`# [AI]`, `_artificial` — verification, Merkle proof, and CLI integration tests)
+### Modules containing automatically written code (Assignment 2)
+Each module below also has a notice in its first line and inline comments on every AI-generated line:
+- `wallet.py` — written partially by **Gemini** (`# artificial`, `_artificial`)
+- `transactions.py` — written partially by **Gemini** (`# generated`, `gen_`)
+- `pos.py` — written partially by **Gemini** (`# bot`, `_bot`)
+- `verify_pos.py` — written partially by **Gemini** (`# llm`, `check_..._llm`)
+- `client_pos.py` — written partially by **Gemini** (`# assistant`, `va_`, `View: virtual assistant`)
+- `test_pos_blockchain.py` — written partially by **Gemini** (`# [AI]`, `_artificial`)
+- *(Assignment 1 modules with Gemini-assisted lines: `blocks.py`, `mining.py`, `verify.py`, `client.py`, `test_blockchain.py`)*
 
-`sha256.py` contains **0%** machine-generated lines.
+`sha256.py`, `merkle-tree.py`, `rsa_crypto.py`, and `signature.py` contain **0%** machine-generated lines.
 
-## Hash Algorithm & Known Limitations
-- **Hash algorithm:** Standard **SHA-256**, implemented from scratch in `sha256.py` using only basic Python operations (no `hashlib` or other cryptographic libraries). All other modules import `sha256` from `sha256.py`.
+## Cryptographic Algorithms & Known Limitations
+- **Hash function:** Standard **SHA-256** implemented from scratch in `sha256.py`.
+- **Asymmetric encryption & signatures:** **RSA** implemented from scratch in `rsa_crypto.py` (with custom square-and-multiply `mod_pow`, Euclidean `gcd`/`mod_inverse`, and Miller-Rabin `is_probable_prime`; no `pow(a, b, m)` or `math.gcd`). Key modulus `n` is at least **512 bits**. `signature.py` imports `sha256` and `rsa_crypto` directly.
+- **Why `h mod n` is weaker when `hash > n`:** If the RSA modulus `n` is smaller than the 256-bit SHA-256 output (for example in a 64-bit implementation), reducing `h mod n` collapses multiple distinct 256-bit hashes into the same remainder modulo `n`. That dramatically shrinks the effective hash space to at most `n` values, making collision and forgery attacks far easier (by the birthday bound, roughly $\sqrt{n}$ attempts instead of $2^{128}$). With a 512-bit modulus `n`, `h < n` always holds.
 - **Known limitations:**
-  - Transactions are plain text records without accounts, cryptographic signatures, or balance checks.
-  - Proof of Work uses a fixed 2-hex-zero prefix (`00`, ~256 attempts on average) for fast local execution.
-  - Clients share a single local JSON file (`chain.json`) rather than a P2P network; concurrent writes from two miners clicking Mine at the exact same millisecond are not locked.
-  - Local `Verify` checks internal consistency of `chain.json` only (re-mining an old block and all subsequent blocks produces a mathematically valid local chain).
+  - 512-bit RSA without OAEP/PSS padding is suitable only for educational use, not production security.
+  - Shared local JSON file (`chain_pos.json`) with no P2P networking or concurrent write locking.
+  - Private keys are stored in a local JSON wallet file (`wallet.json`, ignored by `.gitignore`) without password encryption.
 
-## Project Structure
-- `sha256.py` — Task 1: from-scratch SHA-256 implementation and avalanche effect check.
-- `merkle-tree.py` — Task 2: Merkle tree builder, Merkle root, Merkle proof generation and verification (written by the student; imports `sha256` from `sha256.py`).
-- `blocks.py` — Task 3: block header/body structure, genesis block, waiting records, and shared JSON file persistence (`_suggested` helpers for header hashing and JSON save/load).
-- `mining.py` — Task 4: Proof of Work search loop (`find_valid_nonce`, written by hand) and block mining (`gen_` helpers for reward record and report output).
-- `verify.py` — Task 5: full-chain verification of block order, `previous_hash` links, PoW prefix, and `check_merkle_and_hash_neural` for Merkle root and block hash checks.
-- `client.py` — Task 6: console client loading/saving `chain.json` around every command, with `auto_` menu and inspection helpers (`interface: automatic`).
-- `test_blockchain.py` — Unit and integration tests covering SHA-256, Merkle tree, blocks, PoW mining, verification, Merkle proofs, and the console client.
-- `PROMPTS.md` — Log of prompts used with AI tools.
+## Assignment 2 Project Structure
+- `rsa_crypto.py` — Task 1: from-scratch RSA (`mod_pow`, `gcd`, `extended_gcd`, `mod_inverse`, Miller-Rabin `is_probable_prime`, `generate_keys`, chunked `encrypt`/`decrypt`).
+- `signature.py` — Task 2: `sign` and `verify` importing `sha256.py` and `rsa_crypto.py`.
+- `wallet.py` — Task 3: account keypairs, public-key addresses, UTXO balance calculation (`available`/`locked`), and `_artificial` wallet file persistence & short-address helpers.
+- `transactions.py` — Task 4: UTXO set builder, transaction constructors (`genesis`, `faucet`, `reward`, `transfer`, `stake`, `unstake`), all 8 validation rules, and `gen_` serialization/UTXO selection helpers.
+- `pos.py` — Task 5: deterministic Proof of Stake validator selection (`choose_validator`), block creation & signing, 10-coin block reward, and `_bot` persistence & 120-block stake experiment.
+- `verify_pos.py` — Task 6: full UTXO replay verification, supply formula check (`50 + 100*accounts + 10*blocks`), `check_header_merkle_and_sigs_llm`, and 4-attack demo (`changed amount`, `double spend`, `forged signature`, `wrong validator`).
+- `client_pos.py` — Task 7: multi-client PoS console interface and explorer (`va_` display functions, `View: virtual assistant`).
+- `test_pos_blockchain.py` — Unit and integration tests for Tasks 1–7.
 
-## How to Run
+## How to Run (Assignment 2)
 
-### Console client
+### PoS Console Client & Explorer
+Start one or two clients sharing the same blockchain file (`chain_pos.json`) with separate or shared wallet files:
 ```bash
-python client.py
+python client_pos.py wallet1.json chain_pos.json
+python client_pos.py wallet2.json chain_pos.json
 ```
-Or specify a miner name and shared chain file (you can run two clients in two terminals with the same file):
+Or with default files (`wallet.json`, `chain_pos.json`):
 ```bash
-python client.py Miner1 chain.json
-python client.py Miner2 chain.json
+python client_pos.py
 ```
 
-### Run tests
+### Run Tests
 ```bash
+python -m unittest -v test_pos_blockchain.py
 python -m unittest -v test_blockchain.py
 ```
 
-### Run standalone Task 1 & Task 2 checks
+### Standalone Module Checks
 ```bash
-python sha256.py
-python merkle-tree.py
+python rsa_crypto.py
+python signature.py
 ```
