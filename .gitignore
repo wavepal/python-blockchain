@@ -1,5 +1,11 @@
 /Python-Blockchain/
 Assignment_1.pdf
+Assignment_2.pdf
 __pycache__/
 *.pyc
 *.tmp
+wallet*.json
+*.wallet.json
+chain*.json
+report/*.pdf
+report/*.docx
